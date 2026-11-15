@@ -1,6 +1,6 @@
 {
   "name": "xmem",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "files": [
     "dist/src/",
@@ -24,7 +24,11 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check": "tsc -p tsconfig.json --noEmit"
+    "test": "npm run build && npm run test:release:run",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test:release:run": "node --test --test-concurrency=1 dist/tests/*.test.js",
+    "test:parallel": "npm run build && npm run test:parallel:run",
+    "test:parallel:run": "node --test dist/tests/*.test.js"
   },
   "exports": {
     ".": "./dist/src/index.js",

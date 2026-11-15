@@ -124,11 +124,11 @@ function requireEnabled(root:string):{policy:StandalonePolicy;policy_hash:string
 function validateSession(input:unknown):StandaloneSessionInput { const given=input as StandaloneSessionInput;const x=exactObject({...given,role:given?.role,payload_budget_bytes:given?.payload_budget_bytes,allowed_source_ids:given?.allowed_source_ids},['task_ref','task_version','role','payload_budget_bytes','allowed_source_ids'],'Session input');if(!nonEmpty(x.task_ref)||!nonEmpty(x.task_version)||!(x.role===undefined||nonEmpty(x.role))||!(x.payload_budget_bytes===undefined||Number.isSafeInteger(x.payload_budget_bytes)&&Number(x.payload_budget_bytes)>=0))throw new PathsError('INVALID_INPUT','Invalid session scope or budget');const sources=x.allowed_source_ids===undefined?undefined:stringList(x.allowed_source_ids,'allowed_source_ids',512);return{task_ref:x.task_ref,task_version:x.task_version,role:x.role as string|undefined,payload_budget_bytes:x.payload_budget_bytes as number|undefined,allowed_source_ids:sources}; }
 function effectiveBudget(policy:StandalonePolicy,requested?:number):number { if(requested===undefined)return policy.payload_budget_bytes;if(!Number.isSafeInteger(requested)||requested<0||requested>policy.payload_budget_bytes)throw new PathsError('INVALID_INPUT','Per-call budget may only narrow the approved policy');return requested; }
 function allowedRole(policy:StandalonePolicy,role?:string):string { const selected=role??policy.default_role;if(!policy.allowed_roles.includes(selected))throw new PathsError('UNTRUSTED_SOURCE','Requested role is outside the approved standalone policy');return selected; }
-function compileStandalone(root:string,storage:SqliteMemoryStorage,policy:StandalonePolicy,task:StandaloneSessionInput,options?:DependencyReadOptions):{snapshot:import('./contracts.js').Snapshot;manifest:Record<string,unknown>;diagnostics:unknown;source_ids:string[];revision_ids:string[];role:string;telemetry:LocalContextTelemetry&{snapshot_ms:number};dependencySession?:DependencyReadSession;verify:()=>void} {
+function compileStandalone(root:string,storage:SqliteMemoryStorage,policy:StandalonePolicy,task:StandaloneSessionInput,options?:DependencyReadOptions,contextBudget?:number):{snapshot:import('./contracts.js').Snapshot;manifest:Record<string,unknown>;diagnostics:unknown;source_ids:string[];revision_ids:string[];role:string;telemetry:LocalContextTelemetry&{snapshot_ms:number};dependencySession?:DependencyReadSession;verify:()=>void} {
   const config=readProjectConfig(root),role=allowedRole(policy,task.role);
   const snapshotStarted=performance.now(),snapshotResult=captureLocalSnapshotWithStorage(root,storage,{workspace_id:policy.workspace_id,files:policy.snapshot_files}),snapshot_ms=Math.round((performance.now()-snapshotStarted)*1000)/1000;
   const scope=storage.listActiveContextSourceIds({project_id:config.project_id,workspace_id:policy.workspace_id,task_ref:task.task_ref,task_version:task.task_version,role});
-  const request:ContextRequest={project_id:config.project_id,workspace_id:policy.workspace_id,task_ref:task.task_ref,task_version:task.task_version,role,target_snapshot_id:snapshotResult.snapshot.snapshot_id,allowed_source_ids:task.allowed_source_ids===undefined?scope.source_ids:scope.source_ids.filter(id=>task.allowed_source_ids!.includes(id)),payload_budget_bytes:effectiveBudget(policy,task.payload_budget_bytes),max_depth:policy.max_depth,max_nodes:policy.max_nodes};
+  const request:ContextRequest={project_id:config.project_id,workspace_id:policy.workspace_id,task_ref:task.task_ref,task_version:task.task_version,role,target_snapshot_id:snapshotResult.snapshot.snapshot_id,allowed_source_ids:task.allowed_source_ids===undefined?scope.source_ids:scope.source_ids.filter(id=>task.allowed_source_ids!.includes(id)),payload_budget_bytes:contextBudget??effectiveBudget(policy,task.payload_budget_bytes),max_depth:policy.max_depth,max_nodes:policy.max_nodes};
   const compiled=compileLocalContextWithStorage(root,storage,request,true,options),context=compiled.context as unknown as Record<string,unknown>;
   return{snapshot:snapshotResult.snapshot,manifest:context,diagnostics:context.diagnostics,source_ids:request.allowed_source_ids,revision_ids:scope.revision_ids,role,dependencySession:compiled.dependencySession,verify:compiled.verify,telemetry:{snapshot_ms,...compiled.telemetry}};
 }
@@ -149,20 +149,30 @@ type StandaloneHandoffValidation = {status:'VALID'|'STALE'|'INCOMPLETE'|'UNKNOWN
  * manifest. R3 checkpoints never carry trusted evidence or failure-registry refs;
  * packages that do are conservatively withheld from automatic continuity.
  */
-function validateStandaloneContinuity(storage:SqliteMemoryStorage,latest:HandoffPackage,compiled:{snapshot:import('./contracts.js').Snapshot;manifest:Record<string,unknown>}):StandaloneHandoffValidation {
+function validateStandaloneContinuity(storage:SqliteMemoryStorage,latest:HandoffPackage,compiled:{snapshot:import('./contracts.js').Snapshot;manifest:Record<string,unknown>},sessionBudget:number):StandaloneHandoffValidation {
   if(latest.evidence_refs.length>0||latest.failed_attempt_refs.length>0)return{status:'UNKNOWN',reason_codes:['NON_R3_REFERENCES_REQUIRE_EXPLICIT_RECOVERY']};
   if(latest.target_snapshot_id!==compiled.snapshot.snapshot_id)return{status:'STALE',reason_codes:['DECLARED_FILES_OR_RUNTIME_CHANGED']};
   if(hashBytes(canonicalContextJson(compiled.snapshot))!==latest.target_snapshot_hash)return{status:'UNKNOWN',reason_codes:['TARGET_SNAPSHOT_INTEGRITY_MISMATCH']};
   const contentHash=compiled.manifest.content_hash, revisions=compiled.manifest.revisions;
   if(!nonEmpty(contentHash)||!Array.isArray(revisions)||!revisions.every(v=>nonEmpty(v)))return{status:'UNKNOWN',reason_codes:['CURRENT_CONTEXT_MANIFEST_INVALID']};
-  if(latest.context_manifest_hash!==contentHash){
+  const previous=storage.getContextManifest(latest.context_manifest_hash),viewHash=compiled.manifest.view_snapshot_hash;
+  // The caller's session ceiling is distinct from the compiler's smaller body
+  // allocation. Check it even when that allocation happens to equal an old cap.
+  if(previous&&previous.view_snapshot_hash===viewHash&&previous.request.payload_budget_bytes!==sessionBudget)return{status:'INCOMPLETE',reason_codes:['REQUEST_CONTEXT_BUDGET_CHANGED']};
+  const request=compiled.manifest.request as ContextRequest;
+  // Only a byte-for-byte identical committed pack body, after restoring the
+  // external request ceiling and its hash, is reservation-only equivalence.
+  // Never alter the persisted/returned manifest or the immutable old package.
+  const {content_hash:ignoredContentHash,manifest_hash:ignoredManifestHash,diagnostics:ignoredDiagnostics,...body}=compiled.manifest;
+  const externalRequest={...request,payload_budget_bytes:sessionBudget};
+  const reservationOnly=previous?.request.payload_budget_bytes===sessionBudget&&request.payload_budget_bytes<sessionBudget&&latest.context_manifest_hash===hashBytes(canonicalContextJson({...body,request:externalRequest,request_hash:hashBytes(canonicalContextJson(externalRequest))}));
+  if(latest.context_manifest_hash!==contentHash&&!reservationOnly){
     // One-time R3.1.1 -> R3.1.2 policy upgrade is continuity-safe only when the
     // authoritative included revision set and source/view commitments are unchanged.
-    const previous=storage.getContextManifest(latest.context_manifest_hash),policy=compiled.manifest.policy_version,sourceHash=compiled.manifest.source_snapshot_hash,viewHash=compiled.manifest.view_snapshot_hash;
+    const policy=compiled.manifest.policy_version,sourceHash=compiled.manifest.source_snapshot_hash;
     const previousSet=new Set(previous?.revisions??[]),currentSet=new Set(revisions as string[]);
     const equivalentUpgrade=previous?.policy_version==='context-policy-v1'&&policy==='context-policy-v2'&&previousSet.size===currentSet.size&&[...previousSet].every(id=>currentSet.has(id))&&previous.source_snapshot_hash===sourceHash&&previous.view_snapshot_hash===viewHash;
     if(!equivalentUpgrade){
-      if(previous&&previous.view_snapshot_hash===viewHash&&previous.request.payload_budget_bytes!==(compiled.manifest.request as ContextRequest).payload_budget_bytes)return{status:'INCOMPLETE',reason_codes:['REQUEST_CONTEXT_BUDGET_CHANGED']};
       return{status:'STALE',reason_codes:['CONTEXT_RECOMPILE_CHANGED']};
     }
   }
@@ -177,22 +187,25 @@ export function startStandaloneSession(projectRoot:string,input:StandaloneSessio
     try{
       const root=resolveProjectRoot(projectRoot),current=requireEnabled(root),task=validateSession({...input,role:input.role,payload_budget_bytes:input.payload_budget_bytes,allowed_source_ids:input.allowed_source_ids}),config=readProjectConfig(root),budget=effectiveBudget(current.policy,task.payload_budget_bytes);
       const result=withProject(root,storage=>{
-        const compiled=compileStandalone(root,storage,current.policy,task,options),latest=storage.getLatestHandoffPackage(config.project_id,current.policy.workspace_id,task.task_ref,task.task_version,compiled.role)??null;
+        const role=allowedRole(current.policy,task.role),latest=storage.getLatestHandoffPackage(config.project_id,current.policy.workspace_id,task.task_ref,task.task_version,role)??null;
+        const bytes=(value:unknown)=>Buffer.byteLength(canonicalContextJson(value),'utf8');
+        // Material freshness never attests that a historical business pending item
+        // is still pending. This projection is not persisted into the old package.
+        const interpretationFor=(state:StandaloneHandoffValidation['status'])=>({
+          kind:'HISTORICAL_CHECKPOINT_SNAPSHOT',applicability:'NOT_EVALUATED',material_validation_only:true,
+          scope:{project_id:config.project_id,workspace_id:current.policy.workspace_id,task_ref:task.task_ref,task_version:task.task_version,role},
+          basis:{package_id:latest!.package_id,context_manifest_hash:latest!.context_manifest_hash},
+          next_host_action:state==='VALID'?'VERIFY_CURRENT_FACTS_BEFORE_ACTING_ON_HISTORICAL_PENDING':'REVIEW_WITHHELD_MATERIAL_BEFORE_RESUME'
+        });
+        const interpretationReserve=latest?Math.max(bytes(interpretationFor('VALID')),bytes(interpretationFor('INCOMPLETE'))):0;
+        if(interpretationReserve>budget)throw new StorageError('BUDGET_UNSATISFIABLE','Historical checkpoint interpretation cannot fit within the approved session budget; no resume context was returned');
+        const compiled=compileStandalone(root,storage,current.policy,task,options,budget-interpretationReserve);
         let handoff:unknown=null;
         let continuityBytes=0,interpretationBytes=0;
         if(latest){
-          let validation=validateStandaloneContinuity(storage,latest,compiled);
+          let validation=validateStandaloneContinuity(storage,latest,compiled,budget);
           const continuity={completed:latest.completed,pending:latest.pending,blocked:latest.blocked,next_steps:latest.next_steps};
           try{for(const text of [...latest.completed,...latest.pending,...latest.blocked,...latest.next_steps])rejectObviousSecret(text);}catch{validation={status:'UNKNOWN',reason_codes:['SENSITIVE_CONTINUITY_WITHHELD']};}
-          // Material freshness never attests that a historical business pending item
-          // is still pending. This projection is not persisted into the old package.
-          const interpretationFor=(state:StandaloneHandoffValidation['status'])=>({
-            kind:'HISTORICAL_CHECKPOINT_SNAPSHOT',applicability:'NOT_EVALUATED',material_validation_only:true,
-            scope:{project_id:config.project_id,workspace_id:current.policy.workspace_id,task_ref:task.task_ref,task_version:task.task_version,role:compiled.role},
-            basis:{package_id:latest.package_id,context_manifest_hash:latest.context_manifest_hash},
-            next_host_action:state==='VALID'?'VERIFY_CURRENT_FACTS_BEFORE_ACTING_ON_HISTORICAL_PENDING':'REVIEW_WITHHELD_MATERIAL_BEFORE_RESUME'
-          });
-          const bytes=(value:unknown)=>Buffer.byteLength(canonicalContextJson(value),'utf8');
           if(validation.status==='VALID'&&Number(compiled.manifest.payload_bytes)+bytes(continuity)+bytes(interpretationFor('VALID'))>budget)
             validation={status:'INCOMPLETE',reason_codes:['CONTINUITY_BUDGET_UNSATISFIABLE']};
           const interpretation=interpretationFor(validation.status);

@@ -1,12 +1,12 @@
 {
   "name": "xmem",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "xmem",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "@modelcontextprotocol/sdk": "1.25.2",
         "ajv": "8.20.0",
@@ -26,7 +26,8 @@
       },
       "engines": {
         "node": "24.20.x"
-      }
+      },
+      "license": "MPL-2.0"
     },
     "node_modules/@esbuild/aix-ppc64": {
       "version": "0.28.2",

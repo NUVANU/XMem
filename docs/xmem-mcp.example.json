@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "xmem-companion": {
+      "command": "/REPLACE/WITH/node24.20.x",
+      "args": ["/REPLACE/WITH/node_modules/xmem/dist/src/companion.js"]
+    }
+  }
+}

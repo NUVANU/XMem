@@ -1,0 +1,64 @@
+{
+  "evidence": {
+    "source": {
+      "source_id": "synthetic-executor",
+      "locator": "fixture://synthetic/report",
+      "content_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kind": "executor",
+      "version": "fixture-v1"
+    },
+    "result": "PASS",
+    "run_id": "run-1",
+    "exit_code": 0,
+    "evidence_id": "evidence-1",
+    "schema_version": "1",
+    "snapshot_id": "snapshot-1",
+    "workspace_id": "workspace-1",
+    "recorded_at": "2026-09-05T00:00:00.000Z",
+    "artifact_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "project_id": "synthetic-project"
+  },
+  "event": {
+    "source": {
+      "source_id": "synthetic-executor",
+      "locator": "fixture://synthetic/report",
+      "content_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kind": "executor",
+      "version": "fixture-v1"
+    },
+    "run_id": "run-1",
+    "occurred_at": "2026-09-05T00:00:00.000Z",
+    "sequence": 1,
+    "schema_version": "1",
+    "content": "Synthetic example only; not a real executed test",
+    "workspace_id": "workspace-1",
+    "kind": "execution",
+    "completeness": "COMPLETE",
+    "project_id": "synthetic-project",
+    "evidence_id": "evidence-1",
+    "event_id": "event-1"
+  },
+  "snapshot": {
+    "project_id": "synthetic-project",
+    "captured_at": "2026-09-05T00:00:00.000Z",
+    "workspace_id": "workspace-1",
+    "schema_version": "1",
+    "snapshot_id": "snapshot-1",
+    "manifest": {
+      "test_definition_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "external_state": "CONTROLLED",
+      "files_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "args": [
+        "--test"
+      ],
+      "dependencies_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "missing": [],
+      "toolchain_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "config_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "completeness": "COMPLETE",
+      "fixtures_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "command": "node",
+      "environment_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  }
+}

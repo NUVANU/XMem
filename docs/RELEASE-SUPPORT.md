@@ -1,0 +1,64 @@
+# Support boundary
+
+Private development candidate; R6_ACCEPTED=false and V1_ACCEPTED=false. Required Node is 24.20.x, unchanged from the input. Consult the accompanying candidate report for the runtime actually tested. Windows junction/native/lifecycle claims require Windows evidence; Linux passing tests do not provide it.
+
+The package contains one Core and its Companion launcher. Seven public Companion tools reuse the same schemas, storage, CAS and source verification. Worker/controller provisioning, identity creation, production migrations, automatic hooks, real Codex/Claude execution and XDev managed integration are not performed by this package.
+
+Capture readback returns a complete scoped logical capture projection and a durable Core intake receipt reference, not raw event export or R6 page assembly. No authenticated actor, owner or execution verification is inferred. Context and continuity budgets bound logical content; metadata/JSON framing and total host tokens are outside that bound.
+
+Existing history and failures remain immutable. No benchmark, token or billing benefit is claimed.
+
+## Context policy and version binding
+
+The current combination uses the reviewed policy-v5 cloud code package, private `xmem@0.0.1`, with input tgz SHA-256 `49e2a08654eecb1eb0d44efd61c85048389f72dfa607ca2799a67f460da84266`. Its compiler remains `context-v2`; selection policy is `context-policy-v5`. This two-document combination does not change runtime code, dependencies or any policy implementation. The resulting package has a new artifact hash recorded in its accompanying delivery manifest. Package version, compiler version, context selection policy and MCP projection schema are separate identifiers.
+
+The support document's prior fixed input was projection-v2 tgz `2655b9233b4dc6f88ff88eb2e41614dee0dff3daab108bb3f7426c6ac005e2e3`, whose selection policy was v4. The received final support document is preserved separately at SHA-256 `438a7d522eda946717e3618a638de88178596f2f89d429bc5a7e93d627258160`; that hash does not identify this combined revision.
+
+Context policy v5 retains mandatory/authority/priority/stable-ID root ordering and strict source/role/budget checks. It deduplicates only exact JavaScript strings, preserving internal, leading/trailing whitespace, line endings and lone surrogate code units. This equality comparison is separate from serialized payload UTF-8 byte/hash measurement. Unresolved conflicts cannot disappear behind a duplicate: mandatory unresolved records refuse compilation and optional unresolved records retain conflicting coverage. Source authority and actor authentication are not promoted.
+
+Historical v1–v4 manifests remain readable and unchanged but cannot be reused as v5 cache entries. A checkpoint tied to older policy is conservatively STALE (`CONTEXT_RECOMPILE_CHANGED`) after recompilation, with continuity withheld. Inspect current necessary material before an explicitly authorized fresh checkpoint. This is a derived-context policy change, not a database migration. An older executable may reject newer manifests; same-version backup merge is not binary downgrade certification. Preserve all newer records and do not relabel/delete derived history. See [STANDALONE-SEMI-AUTO.md](STANDALONE-SEMI-AUTO.md).
+
+## MCP public ContextPack projection
+
+The candidate contract in [MCP-CONTEXT-PROJECTION.md](MCP-CONTEXT-PROJECTION.md) changes only the MCP response representation at successful non-null ContextPack return slots: `value` for context compile/read-manifest/compile-local, and `value.context` for local handoff recovery/session start. The full MCP surface has these slots; the restricted Companion exposes only its existing seven tools. The original projection change left the ordinary redactor, then-current Core policy v4, SQLite schema and persisted commitments unchanged. The present combination separately includes policy v5 as described above; its projection implementation and contract are unchanged. Errors/nulls, capture, checkpoint package hashes, ordinary handoff validation and `xmem_session_read` are not converted into ContextPack projections. ContextPack-like text inside user content is not interpreted recursively as a trusted pack.
+
+- `payload` is the final public redacted newline-delimited JSON string. Original source locators, versions and SourceRef content hashes remain hidden.
+- `payload_bytes` is the exact UTF-8 byte length of that public string, excluding the surrounding JSON string escapes, metadata and the whole RPC response.
+- `mcp_projection.payload_sha256` is SHA-256 of those same public payload bytes only. It excludes the projection metadata and itself. An empty payload has zero bytes and the SHA-256 of the empty byte string.
+- `mcp_projection.internal_payload_bytes` preserves the original pre-redaction payload length. `budget_basis=INTERNAL_PRE_REDACTION_PAYLOAD_UTF8` identifies the strict budget basis; a smaller public representation does not admit extra records or increase the budget.
+- `content_hash` remains the internal ContextPack body identity, identified by `content_hash_scope=INTERNAL_CONTEXT_PACK_BODY`. It commits to the original body, not just payload; runtime diagnostics are outside that original committed body. It is not the public payload checksum.
+- `manifest_hash`, when present, remains the internal persisted-manifest commitment, identified by `manifest_hash_scope=INTERNAL_CONTEXT_MANIFEST`. It cannot be reconstructed from this redacted public object. The existing `content_hash` remains the read-manifest argument and handoff/recovery `context_manifest_hash`; stored historical commitments are not rewritten.
+
+The projection metadata uses `schema_version: 1` and `representation: MCP_REDACTED_CONTEXT_PAYLOAD`. `request_hash`, `binding_hash`, `source_snapshot_hash`, `view_snapshot_hash`, request, revisions and coverage retain their internal meanings. A public representation checksum is not source authentication, execution verification or proof of complete transport/history. A projected object cannot be imported as an original persisted ContextManifest, and its internal hashes must not be relabeled as public payload hashes.
+
+Session start/checkpoint telemetry keeps its numeric values and marks them with `context_payload_measurement=INTERNAL_PRE_MCP_REDACTION_UTF8`. `context_bytes_emitted` and `estimated_context_tokens` describe the internal compiler payload, not public wire size, total host tokens or hidden host context. Checkpoint returns no public context payload, so it has no invented public payload length/hash. The separate exact `xmem_session_read` contract retains its own logical public-payload `content_hash` and distinct `source_content_hash`; do not transfer that meaning to ContextPack hashes.
+
+## Compatibility and remaining evidence
+
+The corrected public meaning of `payload_bytes` requires consumers of its former pre-redaction value to use `mcp_projection.internal_payload_bytes`. Added fields can break strict external response schemas; compatibility requires explicit acceptance of this candidate contract. Internal storage/context policy versions do not change merely because the MCP representation changes. The original projection patch changed the built `mcp.js` hash; this two-document combination does not change runtime hashes. Runtime deployment still needs a separately authorized version/configuration binding. This support-file edit does not deploy a runtime or alter the recorder's frozen allowlist, dependencies or project configuration.
+
+This remains a private candidate, with R4/R5/R6/V1 formal acceptance unclosed; in particular R6_ACCEPTED=false and V1_ACCEPTED=false. The old live internal ContextPack hash UNKNOWN and strict external-client compatibility limits remain. This two-document combination does not install a runtime, run a Host, close recorder streams or authorize configuration changes.
+
+Evidence must retain its tested identity. The v5 cloud code suite recorded 220 PASS / 0 FAIL / 1 Windows SKIP (221 tests) on Linux Node24.19.0, plus independent focused/compatibility checks. The owner's parent-task reports for Windows v5 cover check/build and split focused checks, not a complete Windows v5 suite; the initial 15 PASS / 15 FAIL environment run, later zero-output timeout and unresolved old-process descendant closure remain separate. These Windows reports were not rerun by this cloud document combination.
+
+Earlier projection-v2/v4 evidence separately covers a Windows217 full pass, consumer installation/native SQLite/seven-tool checks and an actual bounded producer-to-new-consumer engineering continuation. Those results do not become v5 or this combined-package tests. The later documentation-only package `c0359410534122f97cc6a6075bc06b40794c7078986cb94c01210683472471d4` is also separate and was not packaged by consumer B. These are parent-task evidence summaries, not a claim this cloud task retrieved all original Host evidence. This cloud combination independently verifies its actual package members and received support-document bytes; its artifact hashes/results are in the delivery manifest.
+
+A separately authorized v5 Host difference check can reuse the existing real task/history: inspect fresh v5 context and any old-checkpoint STALE/withheld continuity, then read an existing exact revision and its receipt. Do not manufacture a new task or repeat capture merely to label the new package accepted. Make a new checkpoint only for a real reviewed stage boundary. No new complete A/B engineering loop, Windows full-suite pass or formal V1 acceptance is established by these documentation edits.
+
+The declared Node engine is an npm advisory constraint, not an enforced patch-version launcher check. Run `node --version` before installation/host configuration; evidence from another Node version remains diagnostic. A missing or unloadable native SQLite dependency must be repaired before use, never replaced with a stub. Source rebuild and compiled-package consumer installation are distinct workflows; see README.
+
+
+## Isolated packaging candidate: frozen consumer dependencies
+
+The 2026-10-17 packaging candidate adds `npm-shrinkwrap.json` with the exact bytes of the frozen source `package-lock.json` (SHA-256 `4317e4e9f56a98ba4b0c653413517174a46bef6611e0623181e9818bd94c2e54`). It changes no Core source, compiled JavaScript, dependency versions or source lock. The previously delivered 64-member tgz at SHA-256 `5c352ce88accd966bf876a84fc069ccd123f29c36fa88b080cd64dd5068581a3` remains unchanged. This new package has a separate artifact identity in its accompanying manifest.
+
+The supported package-manager combination for this candidate is Node 24.20.x with npm 11.19.0. Source reconstruction uses the retained lock; compiled-package installation must honor the included shrinkwrap and verify the actual production dependency versions/integrities against it. A clean install of the prior package resolved seven different transitive versions; its smoke result is diagnostic for that separately recorded installed tree, not the frozen tested tree. No global install or automatic native installation script is required by this recipe. npm 12 and consumers that ignore the included lock are not validated or supported by this candidate. Existing host runtimes and configurations are not changed by this packaging fix.
+
+R4/R5/R6/V1 acceptance and release remain open. The previous Windows 221-case result belongs to the exact unchanged Core source, compiled files and frozen dependency tree; this packaging-only delta requires its own package/consumer checks and does not create a new 221-case run.
+
+
+### Reproducible compiled application installation on the tested npm
+
+For a frozen standalone CLI deployment, extract this compiled archive into a new empty application directory, enter that exact directory, and run the pinned Node/npm combination with `npm ci --omit=dev --ignore-scripts --no-audit --no-fund`. Keep its root `package.json` and `npm-shrinkwrap.json` together. This is a compiled application install, not a source rebuild; no global configuration or original data migration is performed. Set HOME, temporary directories and npm cache to the approved isolated installation root before running it. Then verify native SQLite, the actual two entry files and the seven-tool Companion first-use path.
+
+Do not substitute `npm install /path/package.tgz` in an unrelated project and claim the same frozen dependency tree: the actual local npm 11.19.0 counterexample retained all seven prior transitive drifts despite the included shrinkwrap. That install may function, but is not the supported reproducible recipe or a replacement for the root `npm ci` check. No private npm metadata flag or broad dependency override is used to bypass this result. Other npm versions require their own validation. Archive identities and each failed or diagnostic installation remain separate.
