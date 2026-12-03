@@ -7,10 +7,21 @@
 import type { SourceRef } from './contracts.js';
 import { PathsError } from './paths.js';
 import { hashBytes, rejectObviousSecret } from './local-source.js';
+import { canonicalContextJson } from './context.js';
 
 export const HOST_SOURCE_PREFIX = 'xmem-host-candidate-v1:';
 export const HOST_SOURCE_MAX_BYTES = 16 * 1024;
 export type HostDeclaredActor = 'user' | 'agent';
+
+/** Existing Companion event key; the original source owns the namespace and event ID. */
+export function publicEventKey(sourceNamespace: string, eventId: string): string {
+  for (const part of [sourceNamespace, eventId]) {
+    if (typeof part !== 'string' || !part.trim() || part.length > 512 || part.includes('\0')) {
+      throw new PathsError('INVALID_INPUT', 'INVALID_EVENT_IDENTITY');
+    }
+  }
+  return 'bridge-event-' + hashBytes(canonicalContextJson([sourceNamespace, eventId]));
+}
 
 function validateContent(content: unknown): asserts content is string {
   if (typeof content !== 'string' || !content.trim() || content.includes('\0') || Buffer.byteLength(content,'utf8') > HOST_SOURCE_MAX_BYTES) throw new PathsError('INVALID_INPUT',`Candidate content must be non-empty UTF-8 text <= ${HOST_SOURCE_MAX_BYTES} bytes`);

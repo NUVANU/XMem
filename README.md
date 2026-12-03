@@ -24,6 +24,16 @@ Long development work rarely fits into one chat. A new session needs more than a
 
 For example, “borrowers can cancel their own booking before it starts” should be recoverable with its task/version and source. If the policy changes, the old record should remain inspectable without silently becoming the current rule.
 
+## What's new in 0.1.3
+
+**One memory workflow, whether you use XMem alone or with XDev.** The host reads the versioned `xmem-memory-workflow/1` instructions returned by `xmem_standalone_status` and uses the actual project, task, role and module to select relevant engineering knowledge.
+
+- **Keep useful findings.** The instructions distinguish reusable decisions, constraints and failures from routine progress, repetition and private review material. The host/model makes the selection; this is not an autonomous database classifier.
+- **Reuse an event's identity across callers.** A stable public event can resolve the existing memory key. Caller changes and replays keep that key and original receipt. Equal text from a different event remains distinct; corrections use the actual predecessor revision.
+- **Check continuity.** Save, fully read back, and checkpoint. A later session rechecks scope and material identity before adopting the history.
+
+See [workflow, compatibility and validation](docs/PUBLIC-UPDATE-20261203.md). Existing budget and permission boundaries remain; this update does not add background hooks.
+
 ## What's new in 0.1.2
 
 This source update includes the locally validated **R6 RestoreBudget** fix:
@@ -54,7 +64,7 @@ Save permitted public findings, read them back, and create a checkpoint. A later
 
 ## Quick start
 
-**Public source: 0.1.2 · MPL-2.0.** The documented local path uses Windows x64, Node.js **24.20.0**, and npm **11.19.0**.
+**Public source: 0.1.3 · MPL-2.0.** The documented local path uses Windows x64, Node.js **24.20.0**, and npm **11.19.0**.
 
 ```powershell
 # In a clean XMem checkout
@@ -63,8 +73,8 @@ npm.cmd run check
 npm.cmd run build
 
 # Use a new absolute runtime directory
-node tools/stage-runtime.mjs C:\XSuite\xmem-runtime-0.1.2
-Set-Location C:\XSuite\xmem-runtime-0.1.2
+node tools/stage-runtime.mjs C:\XSuite\xmem-runtime-0.1.3
+Set-Location C:\XSuite\xmem-runtime-0.1.3
 npm.cmd ci --omit=dev --ignore-scripts
 ```
 
@@ -111,9 +121,11 @@ XMem persists and retrieves evidence. The host decides when to call it, what to 
 
 This is separate from Codex native memory. XMem does not promise automatic injection after every compaction, complete conversation capture, or correct adoption by every model. Historical instructions do not grant fresh execution permission. Declared roles are not cryptographically authenticated identities or an OS sandbox.
 
-For XDev 0.1.3, use the **host's native XMem connection**. The older XDev bridge still requires an explicitly qualified runtime build and storage mode; this new public package is not automatically accepted by its old allowlist.
+For XDev 0.1.7, use the **host's native XMem connection**. The older XDev bridge still requires an explicitly qualified runtime build and storage mode; this new public package is not automatically accepted by its old allowlist.
 
 ## Validation, privacy, and upgrades
+
+Public 0.1.3 checks passed: **38/38 tests**, typecheck, and a separate locked production-dependency install with scripts disabled. The host scenarios described above belong to their accepted local build; public metadata produces a distinct build fingerprint. Source tests do not establish every host or project.
 
 The upstream fix passed independent Review, a complete **89/89 regression package**, and a separate **19/19 supplementary Core verification package**. The 19 checks overlap existing coverage and must not be advertised as 108 distinct cases. New MCP processes exercised both 16,384-byte and 16,000-byte boundaries. These are scoped local results, not overall V1 or cross-platform acceptance.
 

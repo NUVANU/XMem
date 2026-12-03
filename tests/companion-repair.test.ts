@@ -91,6 +91,6 @@ test('source filtering and small budgets never silently omit mandatory authorita
 test('status identifies actual code/profile and separates package version from capability contract',t=>{
   const{root}=fixture(t),first=runtimeInfo('companion'),second=runtimeInfo('full');
   assert.match(first.build_id,/^[a-f0-9]{64}$/);assert.equal(first.build_id,second.build_id);assert.notEqual(first.profile,second.profile);
-  assert.equal(first.package_version,'0.1.2');assert.equal(first.contract_version,'xmem-companion/3');assert.doesNotMatch(JSON.stringify(first),/D:\\|O:\\|Users/);
+  assert.equal(first.package_version,'0.1.3');assert.equal(first.contract_version,'xmem-companion/3');assert.doesNotMatch(JSON.stringify(first),/D:\\|O:\\|Users/);
   const status=ok(standaloneStatus(root,'companion'));assert.equal(status.runtime.build_id,first.build_id);assert.equal(status.runtime.profile,'companion');
 });

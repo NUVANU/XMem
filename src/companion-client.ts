@@ -1,6 +1,6 @@
 /** Transport-independent caller helpers. No retry, process launch, or authorization. */
 import { createHash } from 'node:crypto';
-import { canonicalContextJson } from './context.js';
+import { publicEventKey } from './host-source.js';
 import { validateCompanionCall } from './companion-contract.js';
 import type { StandaloneCaptureInput } from './standalone.js';
 const sha=(text:string)=>createHash('sha256').update(text,'utf8').digest('hex');
@@ -47,8 +47,8 @@ export function decodeCompanionResult(envelope:unknown):DecodedCompanionResult {
 
 /** An immutable public event uses its own key; never update it using a predecessor. */
 export function eventCaptureArguments(project_root:string,task:{task_ref:string;task_version:string},event:{namespace:string;event_id:string;content:string;category:StandaloneCaptureInput['category'];roles?:string[]}) {
-  if(!object(event)||typeof event.namespace!=='string'||!event.namespace.trim()||event.namespace.length>512||typeof event.event_id!=='string'||!event.event_id.trim()||event.event_id.length>512||event.namespace.includes('\0')||event.event_id.includes('\0'))throw new Error('INVALID_EVENT_IDENTITY');
-  const args={project_root,input:{...task,memory_key:'bridge-event-'+sha(canonicalContextJson([event.namespace,event.event_id])),category:event.category,declared_actor:'agent',content:event.content,previous_revision_id:null,...(event.roles===undefined?{}:{roles:event.roles})}};
+  if(!object(event))throw new Error('INVALID_EVENT_IDENTITY');
+  const args={project_root,input:{...task,memory_key:publicEventKey(event.namespace,event.event_id),category:event.category,declared_actor:'agent',content:event.content,previous_revision_id:null,...(event.roles===undefined?{}:{roles:event.roles})}};
   return validateCompanionCall('xmem_session_capture',args) as {project_root:string;input:StandaloneCaptureInput};
 }
 

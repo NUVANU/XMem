@@ -20,12 +20,13 @@ export { registerEngineeringDependencies as registerMemoryDependencies,revokeEng
 export type { EngineeringDependencyHandle,EngineeringDependencyOptions } from './engineering-dependencies.js';
 import { prepareHandoff } from './handoff.js';
 import { hashBytes, rejectObviousSecret, validateLocalSnapshotInput } from './local-source.js';
-import { hostCandidateSourceRef, type HostDeclaredActor } from './host-source.js';
+import { hostCandidateSourceRef, publicEventKey, type HostDeclaredActor } from './host-source.js';
 import { readStorageLocationAtProjectRoot, storageLocationNotice } from './storage-location.js';
 import { runtimeInfo } from './runtime-info.js';
 import { TOPIC_CAPTURE_SCHEMA, prepareTopicOperation, topicDeadline, type TopicCaptureInput } from './topic-continuity.js';
 
 export const STANDALONE_POLICY_FILE = '.xmem/standalone-v1.json';
+const MEMORY_WORKFLOW_VERSION = 'xmem-memory-workflow/1';
 export type StandaloneCaptureCategory = 'DECISION'|'CONSTRAINT'|'REQUIREMENT_CHANGE'|'FAILED_APPROACH'|'ROOT_CAUSE_HYPOTHESIS'|'IMPORTANT_DISCOVERY'|'HANDOFF_STATE';
 const ALL_CATEGORIES: readonly StandaloneCaptureCategory[] = ['DECISION','CONSTRAINT','REQUIREMENT_CHANGE','FAILED_APPROACH','ROOT_CAUSE_HYPOTHESIS','IMPORTANT_DISCOVERY','HANDOFF_STATE'];
 
@@ -88,16 +89,28 @@ export function configureStandalone(projectRoot:string,input:StandaloneEnableInp
       if(x.expected_policy_hash===null){if(current.policy_hash!==policyHash(policy))throw new PathsError('IDENTITY_CONFLICT','Standalone policy already exists; provide its current policy hash to update');}
       else if(x.expected_policy_hash!==current.policy_hash)throw new PathsError('IDENTITY_CONFLICT','Standalone policy changed since it was read');
     } else if(!current&&x.expected_policy_hash!==null) throw new PathsError('IDENTITY_CONFLICT','No standalone policy exists for the supplied expected hash');
-    if(!current||current.policy_hash!==policyHash(policy))writePolicy(root,policy); const config=readProjectConfig(root); return{ok:true,value:{project_root:root,mode:'SEMI_AUTO',enabled:policy.enabled,policy,policy_hash:policyHash(policy),replayed:!!current&&current.policy_hash===policyHash(policy),automatic_hooks:false,host_mode:'PROJECT_INSTRUCTION_SEMI_AUTO',context_control:partialContextControl(),storage_location:storageLocationNotice(root,config.project_id),instruction:standaloneProjectInstruction()}};
+    if(!current||current.policy_hash!==policyHash(policy))writePolicy(root,policy); const config=readProjectConfig(root); return{ok:true,value:{project_root:root,mode:'SEMI_AUTO',enabled:policy.enabled,policy,policy_hash:policyHash(policy),replayed:!!current&&current.policy_hash===policyHash(policy),automatic_hooks:false,host_mode:'PROJECT_INSTRUCTION_SEMI_AUTO',context_control:partialContextControl(),storage_location:storageLocationNotice(root,config.project_id),...standaloneWorkflow()}};
     });
   }catch(error){return caught(error);}
   });
 }
-export function standaloneStatus(projectRoot:string,profile:'sdk'|'full'|'companion'|'engineering'='sdk'):CodexResult {
+export interface PublicMemoryEvent {
+  source_namespace: string;
+  event_id: string;
+}
+
+/** A public origin identifies an event across callers. Storage separately scopes keys to the project, workspace and task version. */
+export function memoryKeyForPublicEvent(event: PublicMemoryEvent): string {
+  exactObject(event, ['source_namespace', 'event_id'], 'Public event');
+  return publicEventKey(event.source_namespace, event.event_id);
+}
+
+export function standaloneStatus(projectRoot:string,profile:'sdk'|'full'|'companion'|'engineering'='sdk',publicEvent?:PublicMemoryEvent):CodexResult {
   return withPathValidationScope(() => {
     try {
       const root=resolveProjectRoot(projectRoot),config=readProjectConfig(root),current=readStandalonePolicy(root);
-      return{ok:true,value:{project_root:root,project_id:config.project_id,configured:!!current,...current,runtime:runtimeInfo(profile),automatic_hooks:false,host_mode:'PROJECT_INSTRUCTION_SEMI_AUTO',context_control:partialContextControl(),storage_location:storageLocationNotice(root,config.project_id),instruction:standaloneProjectInstruction()}};
+      const eventKey = publicEvent === undefined ? {} : {event_memory_key: memoryKeyForPublicEvent(publicEvent)};
+      return{ok:true,value:{project_root:root,project_id:config.project_id,configured:!!current,...current,runtime:runtimeInfo(profile),automatic_hooks:false,host_mode:'PROJECT_INSTRUCTION_SEMI_AUTO',context_control:partialContextControl(),storage_location:storageLocationNotice(root,config.project_id),...standaloneWorkflow(),...eventKey}};
     } catch(error) { return caught(error); }
   });
 }
@@ -349,18 +362,26 @@ export function checkpointStandaloneSession(projectRoot:string,input:StandaloneC
   });
 }
 
+function standaloneWorkflow() {
+  return {workflow_version: MEMORY_WORKFLOW_VERSION, instruction: standaloneProjectInstruction()};
+}
+
 export function standaloneProjectInstruction():string { return [
-  '# XMem R3 standalone semi-auto',
-  'This project has user-approved XMem semi-auto continuity. Before the first session_start/capture/checkpoint, inspect storage_location from configure/status. If prompt_required=true, tell the user the exact default memory storage path in the user\'s language and ask whether to keep it. If the user wants another location, ask for an existing empty absolute local-drive directory and hand off to the owner setup CLI (xmem storage-location-configure) or the explicitly authorized full setup surface. The ordinary Companion cannot configure policy or storage. Never choose or migrate a storage path without owner approval.',
-  'After storage location is explicitly confirmed, at the first substantive turn of a new project session, call xmem_session_start for the active task before asking the user to repeat known project context.',
+  '# XMem project memory workflow',
+  'Discover the explicit project with xmem_project_discover. Inspect xmem_standalone_status and xmem_storage_location_status for the same root. Use project memory only when configured, policy.enabled=true, the workspace matches and this task is authorized. If storage_location.prompt_required=true, show the exact default path in the user\'s language. The owner may keep it or select an existing empty absolute local-drive directory through authorized owner setup. The ordinary Companion cannot configure policy or storage.',
+  'Use the actual task_ref, task_version and permitted role across hosts and fresh sessions. Call xmem_session_start at the first substantive turn. During a development task the coordinator supplies this same scope, the relevant files/modules and the approved public source. The host follows this workflow once, including when another integration or hook is present.',
+  'Before changing a relevant module, use its actual name or file path to look up prior decisions, failures and their applicability. If the engineering tools are available, use xmem_engineering_bind and xmem_engineering_binding_status for this scope, then xmem_engineering_query with the files/modules and literal search terms. Expand items you adopt with xmem_engineering_expand and the exact returned reference. With ordinary Companion use xmem_project_discover topic and xmem_session_read mode=expand as below. Respect project, task, role and source limits in either path.',
   'At the first substantive request and when the user changes to a topic that may have prior decisions or constraints, use xmem_project_discover with its explicit topic branch if the original task scope is unknown. Use only literal terms from the current request. Preview at most two bounded pages, then use xmem_session_read mode=expand/view=current for at most two exact returned references. Check current/source/receipt/conflicts and byte budgets before adoption. Explain EMPTY, incomplete, ambiguous or unavailable material honestly; clarify once when several candidates remain. These reads grant no permission and never rebind, copy or inherit another task into a target ContextPack.',
   'An explicit high-value follow-up decision may use session_capture mode=topic with the verified original memory_key/scope and exact current predecessor. Topic envelopes preserve caller content and key; legacy plain keys remain UNKNOWN_READ_ONLY and must not be guessed from record IDs. Do not save merely because the user says continue. Read back the real whole capture and receipt. For a noncurrent historical read, current=null/UNKNOWN/false is deliberately stale; it reveals no other current revision ID.',
-  'Capture only high-value state with xmem_session_capture: explicit user decisions/constraints/requirement changes, important discoveries, failed approaches, root-cause hypotheses, and handoff state. Never capture greetings, brainstorming noise, secrets, full chat transcripts, or every message.',
+  'Before writing, ask what a later session would decide or do differently and what public source supports that change. Save an explicit decision, constraint or requirement change, a reproducible discovery, a failed approach with its conditions and retry criterion, or a blocker that changes the handoff. Include the source or observation and the conditions that limit its use. Label an actionable, evidence-based root-cause hypothesis as a hypothesis. Skip routine progress, greetings, unconfirmed ideas, duplicates and full transcripts. Keep secrets, private review/QA material and hidden reasoning out of captures and checkpoints.',
   'For DECISION/CONSTRAINT/REQUIREMENT_CHANGE, capture only when the user explicitly stated it or after asking for confirmation; XMem still records owner_confirmation_verified=false because the MCP bridge cannot authenticate the speaker.',
   'Agent discoveries and failed approaches remain ASSERTED/HYPOTHESIS and non-mandatory. Never call them trusted execution evidence, confirmed root cause, or a reason to permanently block a route.',
+  'Prefer the original memory_key or verified receipt for an existing event. For a new public event with a stable origin, pass public_event:{source_namespace,event_id} to xmem_standalone_status and use the returned event_memory_key. Use the namespace of the original public source and the unchanged ID assigned there, across every caller. A single origin must identify one finding; use the original finding ID when a source document contains several. If the origin supplies no shared identity, one coordinator chooses the logical key and hands it to the other caller before either can save independently. Similar wording does not establish identity.',
+  'For a public finding, choose one writer and one representation at its origin. Pass the original memory_key, scope, category, actor, content, visibility and any verified revision to other entry points. Use xmem_session_capture for an ordinary finding; a typed engineering record or an explicitly configured bridge may be its sole writer when required. Do not capture the same finding again through another representation. Reuse the same logical key across hosts, without tool names, session IDs, timestamps or retry suffixes. On its first submission use previous_revision_id:null. A genuinely distinct finding has its own logical key even if its text is identical.',
+  'A second entry point with a receipt or an earlier submission of uncertain outcome must only read the original key/revision with xmem_session_read. Compare the original record body, source, scope, visibility, lifecycle and durable receipt before treating it as the same finding. A different body at the same key is a conflict. Keep it unresolved unless there is an explicit correction of the exact current revision. Never invent a key, switch write routes or advance the predecessor to get past a conflict, missing reply or busy writer.',
   'If a save reply is lost or context omitted a capture, use xmem_session_read with the same task and memory_key, revision_id:null for the current record or an exact saved revision. Require COMPLETE and compare its body/source hash; inspect current revision and lifecycle separately. NOT_FOUND_WITHIN_SCOPE does not prove a request never committed. BUDGET_UNSATISFIABLE does not permit silently increasing the policy budget. This is Core capture readback, not an R6 receipt or proof that an assertion is currently applicable.',
   'A restored checkpoint is a historical snapshot: VALID verifies material consistency, not whether a business pending item is still unfinished. Its applicability remains NOT_EVALUATED. Before acting on old pending or next_steps, compare approved visible sources and current observations in the same project/task/host scope. Missing or conflicting evidence stays unresolved; hidden native memory is UNKNOWN. Memory text grants no permission. Explicit corrections require the original memory key and exact predecessor revision, authorized public sources and complete readback; never merge different keys/tasks automatically or rewrite an immutable checkpoint.',
-  'At a meaningful phase boundary or before handing work to a fresh session, call xmem_session_checkpoint with concise completed/pending/blocked/next_steps. Do not fabricate test/evidence IDs.',
+  'At a meaningful phase boundary, one coordinator calls xmem_session_checkpoint with concise completed/pending/blocked/next_steps. Pass the returned package_id to the other participant. If a reply was lost, the next xmem_session_start in the original scope can revalidate the selected handoff. An unknown outcome is never a signal to write a second checkpoint or manufacture evidence.',
   'If XMem returns stale/incomplete/error, surface it and continue from repo/docs/tests as authority. Never weaken verification or silently claim memory was saved.',
   'These calls are instruction-driven semi-automation, not background hooks. The user may pause the policy at any time.'
 ].join('\n'); }

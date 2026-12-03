@@ -21,7 +21,7 @@ const legacyRead=z.object({...scope,memory_key:text.nullable(),revision_id:text.
 /** One schema source for registrations and caller-side preflight. No aliases. */
 export const COMPANION_SCHEMAS = {
   xmem_project_discover:z.object({start_path:z.string().min(1).optional(),topic:TOPIC_DISCOVERY_SCHEMA.optional()}).strict(),
-  xmem_standalone_status:z.object(project).strict(),
+  xmem_standalone_status:z.object({...project,public_event:z.object({source_namespace:text,event_id:text}).strict().optional()}).strict(),
   xmem_storage_location_status:z.object(project).strict(),
   xmem_session_start:z.object({...project,...DEPENDENCY_SELECTION_FIELDS,input:z.object({...scope,payload_budget_bytes:budget,allowed_source_ids:sources}).strict()}).strict().refine(dependencySelectionPaired),
   xmem_session_capture:z.object({...project,input:z.union([legacyCapture,TOPIC_CAPTURE_SCHEMA])}).strict(),

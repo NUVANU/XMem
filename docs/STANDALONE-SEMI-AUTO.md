@@ -11,13 +11,23 @@ An isolated host may set the process-local `XMEM_DISCOVERY_ROOT` to an existing 
 1. Owner chooses an existing absolute local project and initializes it with the original CLI/full Core.
 2. Owner explicitly configures standalone policy: workspace, roles, approved snapshot files, capture categories and byte/node/depth budgets. Owner explicitly keeps .xmem storage or chooses an existing empty local directory. Do not silently choose or move data.
 3. Configure a real host only with current explicit authorization. Use the example command/args after replacing placeholders locally. This candidate does not install or invoke Codex/Claude.
-4. Companion discovers the project, inspects status/storage and calls session_start with exact task_ref/task_version. Inspect coverage, stale/missing reasons and UNKNOWN before using remembered material.
+4. Companion discovers the project and reads `xmem_standalone_status`. When the existing project policy is enabled and storage is confirmed, follow the returned `instruction` for the task. The identifier `workflow_version: "xmem-memory-workflow/1"` is shared by Companion and Engineering. A development coordinator supplies the task version, relevant files and public source and consumes that same workflow.
 5. Save only your permitted bounded assertion using session_capture. Keep memory_key, task scope, source/revision result and previous_revision_id. Compare-and-swap conflicts do not permit overwrite. Declared actors are not authenticated.
 6. After lost reply, session_read with the same task/memory_key and revision_id:null reads the current capture; an exact revision reads historical material. If a new session only knows a revision from coverage, use memory_key:null with that exact revision; scope/role checks still apply. Compare source_content_hash with SHA-256 of UTF-8 record.content and content_hash with SHA-256 of UTF-8 payload. Check current.is_current and current.lifecycle separately. A missing lookup is not proof a request never committed.
 7. COMPLETE returns one indivisible logical payload. BUDGET_UNSATISFIABLE withholds the body and reports required_payload_bytes; it does not raise the approved budget. A policy change belongs to the owner. Applicability remains NOT_EVALUATED; session_start is the live-context path.
 8. Checkpoint stores immutable phase state. It uses a shared logical context-plus-continuity budget and rejects obvious credential text. Historical A → B → A replay does not rewind B: inspect selected_for_resume/resume_package_id. Continuity is role-scoped and must revalidate in the next session.
 
 Lists in checkpoint state retain the existing set-like sorted semantics. Encode ordered dependencies explicitly in text if needed. No new checkpoint operation/head-CAS protocol is introduced.
+
+### Passing a finding between callers
+
+Pass on the original logical key when a finding has already been submitted. For a new finding that has a stable public origin, both callers can independently resolve its key through a read-only request:
+
+```json
+{"project_root":"<absolute project root>","public_event":{"source_namespace":"project-log/parser","event_id":"finding-17"}}
+```
+
+`xmem_standalone_status` returns `value.event_memory_key` for that origin. It uses the same keys as the existing Companion client helper. Use the original source's namespace even when another host delivers the event. Legacy integrations that used a different key or record representation must retain them. With no shared origin identifier, assign one writer and pass the actual key and receipt between callers. Filtering, reconciliation and the conditions for an explicit correction are in the runtime `instruction`.
 
 ## Executable owner first-use recipe
 
